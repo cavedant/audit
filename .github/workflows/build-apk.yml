@@ -1,0 +1,37 @@
+name: Build Audit Camera APK
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - name: Build debug APK
+        shell: bash
+        run: |
+          unzip -q Audit_Camera_Android_AI_Naming_Source.zip -d source
+          project="$(find source -type f -name settings.gradle -print -quit)"
+          test -n "$project"
+          test -f "$ANDROID_HOME/platforms/android-35/android.jar"
+          node --experimental-vm-modules "$(dirname "$project")/tests/test.mjs"
+          gradle -p "$(dirname "$project")" --no-daemon :app:assembleDebug
+          cp "$(dirname "$project")/app/build/outputs/apk/debug/app-debug.apk" Audit-Camera-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Audit-Camera-APK
+          path: Audit-Camera-debug.apk
+          if-no-files-found: error
+          retention-days: 7
